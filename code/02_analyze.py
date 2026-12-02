@@ -4,9 +4,8 @@
 把 data/posts.csv 算成 data/stats.json，供 app.py 直接读取。
 图表要用到的数字都在这里算完，app.py 只负责画。
 
-数据口径：全部可用的 635 条（自述 + 待核，正文够长），时间跨 2024-08 至 2026-11。
-做时间序列时只取近 12 个月（2025-12 至 2026-11，553 条），
-更早的那 82 条每个月只有几条，铺不开，只计入总量不做趋势。
+数据口径：全部可用的笔记（自述 + 待核，正文够长）。
+做时间序列时只取最近 12 个完整月，更早的和当月未满月的只计入总量、不画趋势。
 """
 import os
 import json
@@ -26,8 +25,9 @@ df["ym"] = df["dt"].dt.strftime("%Y-%m")
 
 LABELS = ["直接说情绪", "说身体", "自嘲和反讽", "和别人比", "求助或告别"]
 
-# 近 12 个月，用来画趋势
-MONTHS = ["2025-12"] + [f"2026-{m:02d}" for m in range(1, 12)]
+# 近 12 个完整月，用来画趋势（当月只有几天，不算完整月）
+END = df["dt"].max().to_period("M") - 1
+MONTHS = [str(p) for p in pd.period_range(END - 11, END, freq="M")]
 MLABEL = {m: m[2:].replace("-", "/") for m in MONTHS}      # 25/12、26/01 …
 
 trend = df[df["ym"].isin(MONTHS)]
@@ -164,14 +164,20 @@ crisis_detail = {
     "peak_n": max(x["n"] for x in crisis_monthly),
 }
 
+CRAWL_META = os.path.join(DATA, "crawl_meta.json")
+crawled = n
+if os.path.exists(CRAWL_META):
+    crawled = json.load(open(CRAWL_META, encoding="utf-8")).get("crawled", n)
+
 stats = {
     "meta": {
+        "crawled": crawled,
         "title": "大学生在小红书上的情绪表达",
-        "sub": "从日常抱怨到危机求助 · 635 条笔记观察",
+        "sub": f"从日常抱怨到危机求助 · {n} 条笔记观察",
         "generated": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "data_note": f"{n} 条公开笔记（{df['dt'].min():%Y-%m-%d} 至 {df['dt'].max():%Y-%m-%d}），已脱敏",
-        "trend_note": (f"时间序列取近 12 个月（2025-12 至 2026-11，{len(trend)} 条）；"
-                       f"更早的 {n - len(trend)} 条每月不足 15 条，只计入总量，不画趋势。"),
+        "trend_note": (f"时间序列取近 12 个完整月（{MONTHS[0]} 至 {MONTHS[-1]}，{len(trend)} 条）；"
+                       f"更早的月份条数太少，当月还没过完，这 {n - len(trend)} 条只计入总量，不画趋势。"),
         "n": n,
     },
     "kpi": kpi,

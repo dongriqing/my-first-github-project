@@ -72,7 +72,7 @@ if page.startswith("①"):
     st.markdown("## 总览 · 这批笔记整体在什么位置")
     st.caption(f"数据范围 {k['span']}　·　文档生成于 {S['meta']['generated']}")
     st.caption(f"数据来自小红书公开笔记页：用第一人称情绪词检索，逐条点开读正文后入库。"
-               f"累计抓到 879 条，剔掉教辅、影视、营销科普和只剩话题标签的，"
+               f"累计抓到 {S['meta'].get('crawled', k['notes'])} 条，剔掉教辅、影视、营销科普和只剩话题标签的，"
                f"可用 {k['notes']} 条，全部纳入这里的统计。")
     st.caption(S["meta"]["trend_note"])
 
