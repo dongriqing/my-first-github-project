@@ -10,3 +10,5 @@ toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
+
+# 2026-12-08 触发重新部署
