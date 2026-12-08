@@ -14,12 +14,17 @@ from collections import Counter
 from datetime import datetime
 
 import pandas as pd
+import jieba
 import jieba.posseg as pseg
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(BASE, "data")
 
 df = pd.read_csv(os.path.join(DATA, "posts.csv"))
+N_IN = len(df)
+# 初标判为"无关"的是引流、营销、文案合集，按标注手册第五节剔除，不进五类统计
+df = df[df["label"] != "无关"].copy()
+EXCLUDED = N_IN - len(df)
 df["dt"] = pd.to_datetime(df["publish_time"])
 df["ym"] = df["dt"].dt.strftime("%Y-%m")
 
@@ -91,11 +96,9 @@ for l in LABELS:
 
 days = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 df["wd"] = df["dt"].dt.weekday
-df["hh"] = df["dt"].dt.hour
-m = [[0] * 24 for _ in range(7)]
-for _, r in df.iterrows():
-    m[int(r["wd"])][int(r["hh"])] += 1
-heat_dh = {"days": days, "hours": list(range(24)), "matrix": m}
+wd_m = [[int(((df["wd"] == i) & (df["label"] == l)).sum()) for i in range(7)] for l in LABELS]
+wd_pct = [[round(v / max(sum(row), 1) * 100) for v in row] for row in wd_m]
+heat_wd = {"days": days, "labels": LABELS, "matrix": wd_m, "pct": wd_pct}
 
 # ---------------------------------------------------------------- 词频
 
@@ -105,9 +108,14 @@ STOP = set("""
 一直 知道 因为 所以 但是 而且 然后 就是 一点 有点 其实 还是 可以 这样 那样 不是
 如果 后来 今天 昨天 明天 别人 事情 东西 一些 这个 那个 一下 起来 出来 下来
 有时候 突然 发生 进去 不肯 要死 摆在 过得 很久没 没什么 小时 根本 不该 没事 奇怪 提前 可能 开始 之后 之前 以后 以前 一样 这种 那么 这么 多少
+情绪 不想 不会 大家 时间 生活 学校 喜欢 我会 还有 不用 方法 状态 感受 什么样 现在 真的吗
 """.split())
 
 KEEP = ("n", "v", "a", "i", "l")   # 名词、动词、形容词、成语、习用语
+
+for _w in ["内耗", "躯体化", "保研", "绩点", "期末周", "情绪价值", "上岸", "延毕",
+           "自习室", "宿舍关系", "空心病", "精神内耗"]:
+    jieba.add_word(_w)
 
 
 def words_of(texts):
@@ -179,13 +187,15 @@ stats = {
         "trend_note": (f"时间序列取近 12 个完整月（{MONTHS[0]} 至 {MONTHS[-1]}，{len(trend)} 条）；"
                        f"更早的月份条数太少，当月还没过完，这 {n - len(trend)} 条只计入总量，不画趋势。"),
         "n": n,
+        "n_in": N_IN,
+        "excluded": int(EXCLUDED),
     },
     "kpi": kpi,
     "label_share": label_share,
     "month_series": month_series,
     "delta": delta,
     "heat_ml": heat_ml,
-    "heat_dh": heat_dh,
+    "heat_wd": heat_wd,
     "topic_detail": topic_detail,
     "crisis": {"monthly": crisis_monthly, **crisis_detail},
 }
