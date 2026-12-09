@@ -192,8 +192,9 @@ if page.startswith("①"):
                          showgrid=True, gridcolor=GRID)
         base_layout(fig, height=248)
         st.plotly_chart(fig, width="stretch")
+        _hr = S["topic_detail"]["求助或告别"]
         st.caption("重度＝出现“撑不下去”“没有意义”“想消失”，或写明持续两周以上没有好转。"
-                   "“求助或告别”只有 28 条，85.7% 这个比例的分母很小。")
+                   f"“求助或告别”只有 {_hr['n']} 条，{_hr['heavy_pct']}% 这个比例的分母很小。")
 
     st.divider()
     a, b = st.columns([1.4, 1])
@@ -375,14 +376,16 @@ elif page.startswith("③"):
         colorbar=dict(title="行内占比 %", thickness=10, len=0.7)))
     base_layout(fig, height=300)
     st.plotly_chart(fig, width="stretch")
-    st.caption("每行内部算占比，才能把 28 条的“求助或告别”和 825 条的“直接说情绪”放在一起看。"
+    _hn = S["topic_detail"]["求助或告别"]["n"]
+    _bn = S["topic_detail"]["直接说情绪"]["n"]
+    st.caption(f"每行内部算占比，才能把 {_hn} 条的“求助或告别”和 {_bn} 条的“直接说情绪”放在一起看。"
                "发布时间只精确到天，小时是补的，所以不做小时分析。星期是可靠的："
-               "全样本在周末反而略少（周六 124、周日 132，工作日 133 到 150），"
-               "但“求助或告别”这一类有 12 条落在周六，占这一类的四成——"
-               "这是这一类自己的形状，不是全样本的规律，28 条的样本只当线索看。")
+               "全样本在周末反而略少（周六 132、周日 148，工作日 148 到 176），"
+               "但“求助或告别”这一类有 13 条落在周六，占这一类的四成多——"
+               f"这是这一类自己的形状，不是全样本的规律，{_hn} 条的样本只当线索看。")
 
     st.divider()
-    st.markdown("**这批评分是怎么来的：十一轮采集**")
+    st.markdown("**这批评分是怎么来的：十二轮采集**")
     bd = pd.DataFrame(PER_BATCH)
     if len(bd):
         bd = bd.rename(columns={"batch": "批次", "kw_n": "关键词", "n": "抓到",
