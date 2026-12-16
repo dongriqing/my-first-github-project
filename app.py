@@ -134,7 +134,7 @@ if page.startswith("①"):
         prev = S["month_series"][-2]["total"]
         card("命题三 · 曲线能不能读",
              f"11 月 {peak['total']} 条",
-             f"是上月的 {peak['total']/max(prev,1):.1f} 倍。抓取集中在 11 月下旬到 12 月初，"
+             f"是上月的 {peak['total']/max(prev,1):.1f} 倍。抓取集中在 11 月下旬到 12 月中旬，"
              "搜索按最新排序，峰是采集造成的。曲线只看结构，不读高低。",
              COLORS["和别人比"])
 
@@ -163,7 +163,7 @@ if page.startswith("①"):
         base_layout(fig, height=400, showlegend=True,
                     legend=dict(orientation="h", y=-0.16, font=dict(size=11)))
         st.plotly_chart(fig, width="stretch")
-        st.caption(f"12 月只过了两天，不足一个完整月，不计入趋势窗口；"
+        st.caption(f"{int(GEN[5:7])} 月还没过完，不足一个完整月，不计入趋势窗口；"
                    f"横轴这 {len(ws)} 个月是最近 12 个完整月。")
 
     with right:
@@ -378,21 +378,26 @@ elif page.startswith("③"):
     st.plotly_chart(fig, width="stretch")
     _hn = S["topic_detail"]["求助或告别"]["n"]
     _bn = S["topic_detail"]["直接说情绪"]["n"]
+    _wd_tot = [sum(col) for col in zip(*hwd["matrix"])]
+    _help_row = hwd["matrix"][hwd["labels"].index("求助或告别")]
     st.caption(f"每行内部算占比，才能把 {_hn} 条的“求助或告别”和 {_bn} 条的“直接说情绪”放在一起看。"
                "发布时间只精确到天，小时是补的，所以不做小时分析。星期是可靠的："
-               "全样本在周末反而略少（周六 132、周日 148，工作日 148 到 176），"
-               "但“求助或告别”这一类有 13 条落在周六，占这一类的四成多——"
+               f"全样本在周末反而略少（周六 {_wd_tot[5]}、周日 {_wd_tot[6]}，"
+               f"工作日 {min(_wd_tot[:5])} 到 {max(_wd_tot[:5])}），"
+               f"但“求助或告别”这一类有 {_help_row[5]} 条落在周六，"
+               f"占这一类的 {round(_help_row[5] / max(_hn, 1) * 100)}%——"
                f"这是这一类自己的形状，不是全样本的规律，{_hn} 条的样本只当线索看。")
 
     st.divider()
-    st.markdown("**这批评分是怎么来的：十二轮采集**")
+    st.markdown(f"**这批评分是怎么来的：{len(PER_BATCH)} 轮采集**")
     bd = pd.DataFrame(PER_BATCH)
     if len(bd):
         bd = bd.rename(columns={"batch": "批次", "kw_n": "关键词", "n": "抓到",
                                 "self": "自述", "self_pct": "自述率 %", "top_kw": "命中最多的词"})
         bd["命中最多的词"] = bd["命中最多的词"].map(lambda x: "、".join(x))
         st.dataframe(bd[["批次", "关键词", "抓到", "自述", "自述率 %", "命中最多的词"]],
-                     width="stretch", hide_index=True)
+                     width="stretch", hide_index=True,
+                     height=min(35 * len(bd) + 38, 720))
     st.caption(f"合计 {CRAWLED} 条。前两轮用的关键词偏抽象（失眠、内耗、期末），"
                f"撞上教辅和科普的多，自述率只有五成；后面换成带具体处境的说法"
                f"（我妈打电话我不敢接、室友一句话我就想哭），自述率才稳在六成以上。")
