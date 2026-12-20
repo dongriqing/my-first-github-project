@@ -9,6 +9,7 @@
 """
 import os
 import json
+import random
 import re
 from collections import Counter
 from datetime import datetime
@@ -60,7 +61,7 @@ for l in LABELS:
     label_share.append({"label": l, "n": c, "pct": round(c / n * 100, 1)})
 label_share.sort(key=lambda x: -x["n"])
 
-# 与量表口径的覆盖对比（报告 2.1 的命题一）
+# 与常规量表核心条目的覆盖对照（报告 2.1 命题一）
 covered = sum(x["n"] for x in label_share if x["label"] == "直接说情绪")
 kpi["scale_covered_pct"] = round(covered / n * 100, 1)
 
@@ -131,15 +132,45 @@ def words_of(texts):
     return c
 
 
+# 原话池：先去掉危机条目（危机只做群体计数，不指向任何一条原话），
+# 再去掉成人/家长、文案科普和职场线索（一眼能看出不是学生自述或不是本人倾诉），
+# 且必须是第一人称（含“我”）。优先取带校园语境的帖子；小类不够 6 条时退回不要求校园词。
+# 最后在池内按固定随机种子抽 6 条，不按严重度或点赞挑，避免默认偏向重度。
+QUOTE_DROP = re.compile(
+    r"宝宝|孩子|女儿|儿子|备孕|怀孕|孕期|月子|婆婆|公公|老公|老婆|"
+    r"家长会|中考|幼儿园|小学|辅导作业|产检|奶粉|尿不湿|房贷|车贷|相亲|"
+    r"宝妈|带娃|育儿|答疑|无偿|博主|私信|橱窗|报名|"
+    r"主管|老板|公司|上班|下班|工位|工资|绩效|同事|领导|裁员|离职|写字楼|加班|职场|"
+    r"关注|点开|主页|留言|评论区|接单|好物|公众号|直播|资料|免费领|领取|链接|"
+    r"方法|技巧|建议|指南|攻略|教你|亲测|推荐|合集|文案|心理学|概念|科普|干货|"
+    r"码住|收藏|愿你|希望你|姐妹们|宝子|家人们|宝宝们|朋友们|同学们|成年人|我们每天|"
+    r"如果你也|其实你|你会发现|记住|分享|这篇|我想说|但我想说|解决|治愈|观点|欢迎|投稿|"
+    r"演唱会|综艺|明星|粉丝|爱豆|追星|颁奖|电视剧|电影|歌曲"
+)
+SCHOOL = re.compile(
+    r"大学|学院|学校|宿舍|室友|舍友|辅导员|保研|考研|考公|期末|挂科|绩点|学分|"
+    r"上课|教室|图书馆|食堂|社团|学生会|大[一二三四]|研[一二三]|高[一二三]|高中|初中|"
+    r"班主任|作业|论文|导师|答辩|实习|秋招|春招|校招|专业|课程|考试|成绩|同桌|同学|"
+    r"班里|班级|大一|大二|大三|大四|研究生|读研|读博|毕业"
+)
+
 topic_detail = {}
-for l in LABELS:
+for _i, l in enumerate(LABELS):
     sub = df[df["label"] == l]
     c = words_of(sub["text"])
     top = [{"w": w, "n": k} for w, k in c.most_common(26)]
     sev = [int((sub["severity"] == i).sum()) for i in (1, 2, 3)]
-    # 原话：按严重度优先挑，每条裁到 62 字
+    base = sub[(sub["is_crisis"] == 0)
+               & (sub["text"].str.contains("我", regex=False, na=False))
+               & (~sub["text"].str.contains(QUOTE_DROP, regex=True, na=False))]
+    school = base[base["text"].str.contains(SCHOOL, regex=True, na=False)]
+    pool = school if len(school) >= 6 else base
+    rng = random.Random(20261216 + _i)
+    idxs = list(pool.index)
+    rng.shuffle(idxs)
     q, seen = [], set()
-    for _, r in sub.sort_values(["severity", "like_count"], ascending=False).head(80).iterrows():
+    for idx in idxs:
+        r = pool.loc[idx]
         t = str(r["text"]).replace("\n", " ")
         t = t if len(t) <= 62 else t[:62] + "…"
         key = t[:14]
@@ -155,7 +186,8 @@ for l in LABELS:
         "words": top,
         "sev": sev,
         "heavy_pct": round(sev[2] / len(sub) * 100, 1) if len(sub) else 0,
-        "quotes": q[:5],
+        "quotes": q,
+        "quotes_pool": int(len(pool)),
         "month": [r["by_label"][l] for r in month_series],
         "avg_len": round(float(sub["char_len"].mean()), 1) if len(sub) else 0,
         "crisis": int(sub["is_crisis"].sum()),

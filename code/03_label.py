@@ -1,30 +1,26 @@
-"""把抓到的原始正文整理成分析用的表，并按标注手册的顺序打一版初标。
+"""按标注手册的规则给正文打初标。
 
-输入  data/raw/detail.jsonl   一条一行，抓详情页时落下来的
-输出  data/real_posts.csv      字段和 data/posts.csv 一致，可以直接喂给 02_analyze.py
-
-初标是规则打的，只用来跑通流程和看形态，最后要人工抽检一遍再定稿。
+由本地整理脚本调用（清洗、脱敏后写成 data/posts.csv；该脚本未随仓库发布）。
+规则只做初筛；命中危机或求助的候选再逐条人工复核，结论写在
+data/label_overrides.csv（post_id、五类、严重度、是否危机、理由），
+生成 posts.csv 时以人工复核结果为准。
 """
-import csv
-import json
 import re
-from datetime import datetime
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-RAW = ROOT / "data" / "raw" / "detail.jsonl"
-OUT = ROOT / "data" / "real_posts.csv"
-
-# ---- 手册第一节：求助或告别（含危机信号）----
+# ---- 手册第四节：危机信号（只认指向结束、告别、求救的话）----
+# 口径：明确说到死/消失/不想活、交代后事、告别语、直接求助。
+# 注意：口语里的“撑不住了”“救救孩子”“帮帮我（选个东西）”不算；
+# “救救我”这类命中后仍要逐条人工复核，口语用法在 data/label_overrides.csv 里改回普通类。
 CRISIS = re.compile(
     r"不想活|不想再活|活不下去|自杀|结束(自己的)?生命|离开这个世界|"
     r"如果我不在|我要是没了|最后一条|帮我照顾|照顾好我的|交代(完|好)了|"
-    r"有人能(跟我|陪我|和我)说说话|我该去哪(看|求助)|撑不住了"
+    r"有人能(跟我|陪我|和我)说说话|我该去哪(看|求助)|"
+    r"想消失|跳楼|跳下去|从楼上跳|轻生|了结自己|"
+    r"救救我|能不能帮帮我|谁能(帮帮|救救)我|帮我报警|帮我说句话"
 )
+# 求助或告别里不带危机信号的温和求助（想找人聊聊），单独放在这一类
 HELP = re.compile(
-    r"不想活|不想再活|活不下去|最后一条|帮我照顾|照顾好我的|交代(完|好)了|"
-    r"有人能(跟我|陪我|和我)说说话|我该去哪(看|求助)|救救我|救救|谁能帮帮我|帮帮我|"
-    r"撑不住了.{0,10}(找人|说话|陪我)|想找人(说|聊)"
+    r"想找人(说|聊)|撑不住了.{0,10}(想)?找人(说|聊)"
 )
 
 # ---- 手册第五节：不入库的内容（引流、营销、文案合集）----
@@ -74,25 +70,6 @@ SEV2 = re.compile(
     r"躺了一整天|一天没(吃|起)|作业.{0,4}(没写|交不上)|挂科|暴瘦"
 )
 
-TAG_RE = re.compile(r"#[^#\[\]]{1,20}\[话题\]#")
-
-
-def to_int(v):
-    """'1.2万' -> 12000，'' -> 0"""
-    if v is None:
-        return 0
-    s = str(v).strip()
-    if not s:
-        return 0
-    try:
-        if s.endswith("万"):
-            return int(float(s[:-1]) * 10000)
-        if s.endswith("+"):
-            return int(float(s[:-1]))
-        return int(float(s))
-    except ValueError:
-        return 0
-
 
 def label_one(text: str):
     """按手册的顺序判，问到哪一步是就停。返回 (label, severity, is_crisis)"""
@@ -101,7 +78,7 @@ def label_one(text: str):
     if NOISE.search(text):
         # 引流、营销、文案合集：自带情绪词也不算自发表达
         return "无关", 0, crisis
-    # 命中危机信号就是手册第一步"指向结束、告别、求救"，主题必须归到求助或告别
+    # 命中危机信号就是手册第一步"指向结束、告别、求救"，说法类别必须归到求助或告别
     if crisis or HELP.search(text):
         label = "求助或告别"
     elif IRONY.search(text):
@@ -121,67 +98,3 @@ def label_one(text: str):
     else:
         sev = 1
     return label, sev, crisis
-
-
-def main():
-    rows, skipped = [], 0
-    for line in RAW.open(encoding="utf-8"):
-        line = line.strip()
-        if not line:
-            continue
-        r = json.loads(line)
-        raw = (r.get("desc") or r.get("title") or "").strip()
-        if len(TAG_RE.sub("", raw)) < 15:      # 太短的多半是纯转发或空壳
-            skipped += 1
-            continue
-        text = TAG_RE.sub("", raw).strip()
-        ts = r.get("time")
-        try:
-            pub = datetime.fromtimestamp(int(ts) / 1000).strftime("%Y-%m-%d %H:%M")
-        except (TypeError, ValueError):
-            skipped += 1
-            continue
-        label, sev, crisis = label_one(text)
-        rows.append(
-            {
-                "post_id": r["note_id"],
-                "publish_time": pub,
-                "text": text,
-                "char_len": len(text),
-                "tags": "|".join(r.get("tags") or []),
-                "has_image": 1 if int(r.get("images") or 0) > 0 else 0,
-                "like_count": to_int(r.get("liked")),
-                "collect_count": to_int(r.get("collected")),
-                "comment_count": to_int(r.get("comment")),
-                "label": label,
-                "severity": sev,
-                "is_crisis": crisis,
-            }
-        )
-
-    # 按发布时间排，重复的 note_id 只留一条
-    rows.sort(key=lambda x: x["publish_time"])
-    seen, uniq = set(), []
-    for x in rows:
-        if x["post_id"] in seen:
-            continue
-        seen.add(x["post_id"])
-        uniq.append(x)
-
-    with OUT.open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(uniq[0].keys()))
-        w.writeheader()
-        w.writerows(uniq)
-
-    print(f"入库 {len(uniq)} 条，剔掉 {skipped} 条（过短或无时间）")
-    print(f"时间范围 {uniq[0]['publish_time'][:10]} ~ {uniq[-1]['publish_time'][:10]}")
-    print(f"平均字数 {sum(x['char_len'] for x in uniq) / len(uniq):.1f}")
-    from collections import Counter
-
-    print("主题分布", dict(Counter(x["label"] for x in uniq)))
-    print("严重度", dict(Counter(x["severity"] for x in uniq)))
-    print("危机信号", sum(x["is_crisis"] for x in uniq))
-
-
-if __name__ == "__main__":
-    main()

@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "引用这个项目时，请用下面的信息。"
+title: "情绪笔记：大学生在小红书上的情绪表达"
+abstract: "《数据分析与可视化》课程个人项目。采集小红书公开笔记正文 2619 条，筛出 2002 条进入统计，按五种表达方式归类，观察其时间分布与采集批次的关系，并做成四页 Streamlit 看板。"
+type: software
+version: "1.1.0"
+date-released: "2026-12-20"
+license: MIT
+authors:
+  - family-names: "丁"
+    given-names: "瑞祺"
+    affiliation: "西南财经大学 会计学院"
+repository-code: "https://github.com/dongriqing/my-first-github-project"
+url: "https://dongriqing-emotion.streamlit.app"
+keywords:
+  - 情绪表达
+  - 大学生
+  - 小红书
+  - 文本分析
+  - 数据可视化
