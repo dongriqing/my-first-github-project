@@ -102,6 +102,11 @@ header[data-testid="stHeader"] { display: none !important; }
 .help-strip b { color: #8c3b2e; }
 .help-note { color: #6b5a45; margin-left: 6px; }
 
+/* 研究背景 */
+.bg-note { margin: 2px 0 8px; padding-bottom: 9px; border-bottom: 1px dashed #e3dccd; }
+.bg-note p { font-size: 15px !important; line-height: 1.72 !important; color: #35322d; margin: 0 0 7px; }
+.bg-note p:last-child { margin-bottom: 0; }
+
 /* 页面导语 */
 .lead { font-size: 14px; color: #5f5b54; line-height: 1.55; margin: -2px 0 1px; }
 
@@ -356,6 +361,16 @@ def quotes_section(cur):
 # ---------------------------------------------------------------- ① 总览
 if page == "overview":
     st.markdown("## 大学生在小红书上的情绪表达")
+    st.markdown(
+        "<div class='bg-note'>"
+        "<p>高校的心理咨询中心、心理委员、心理问卷调查、危机干预流程基本都配了。"
+        "可学生真撑不住时，往往不去预约咨询，也不跟熟人说，而是到没人认识的平台上发一句吐槽，"
+        "因为怕辅导员通知家长，怕同学议论，也怕被当成「心理有问题」。</p>"
+        "<p>于是问题来了：辅导员能看到缺勤、成绩下滑，却看不到学生早就发在网上的信号。"
+        "小红书上「我难过」少见，但是「睡不着、掉头发」「室友保研了我却一事无成」这样的表达很常见；"
+        "旁人眼里是玩梗、抱怨，容易划过去，但更重的信号可能就藏在里面。</p>"
+        "</div>",
+        unsafe_allow_html=True)
     st.markdown(
         f"<div class='lead'>从 {CRAWLED} 条公开笔记里整理出 {N} 条第一人称的情绪记录，"
         f"看他们用什么方式说难受、哪一种说法里藏着更重的信号。"
