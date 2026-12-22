@@ -420,7 +420,7 @@ if page == "overview":
     with m1:
         kpi("笔记总量", f"{N:,} 条", f"近 {NM} 个完整月 {k['trend_notes']:,} 条")
     with m2:
-        kpi("规则判重度", f"{k['sev3_pct']}%", "规则初判，仅作量级下界")
+        kpi("规则判重度", f"{k['sev3_pct']}%", "规则初判，只当量级参考")
     with m3:
         kpi("含危机信号", f"{k['crisis']} 条", f"占 {k['crisis_pct']}%，只做群体计数")
     st.divider()
@@ -452,8 +452,8 @@ if page == "overview":
     base_layout(fig, height=268)
     show_plot(fig)
     _hr = S["topic_detail"]["求助或告别"]
-    _sn = (f"人工复核与规则完全一致只有 {EV['severity']['accuracy']:.1%}（QWK {EV['severity']['qwk']:.2f}），"
-           f"严重度只能当规则初判量级；" if EV else "")
+    _sn = (f"人工复核里和规则完全同一档的只有 {EV['severity']['accuracy']:.1%}，规则明显判轻，"
+           f"严重度只能当规则初判的量级参考；" if EV else "")
     st.caption("重度＝出现“撑不下去”“没有意义”“想消失”，或写明持续两周以上没有好转。"
                + _sn +
                f"按标注规则，命中危机信号就归“求助或告别”并记重度，所以这里的 {_hr['heavy_pct']}% "
@@ -568,7 +568,7 @@ elif page == "topic":
         st.caption(f"这一类的重度表达占 {sev3:.1f}%，总体是 {k['sev3_pct']}%，"
                    f"{'高' if sev3 > k['sev3_pct'] else '低'}"
                    f"{abs(sev3 - k['sev3_pct']):.1f} 个百分点。严重度为规则初判，"
-                   f"人工一致率与混淆矩阵见“方法与数据”页，差异只当量级看。")
+                   f"人工一致率与两张对照图见“方法与数据”页，差异只当量级看。")
 
     st.divider()
     quotes_section(cur)
@@ -732,45 +732,49 @@ else:
     st.markdown("**二 · 标注准不准**")
     if EV:
         c1, c2, c3, c4 = st.columns(4)
+        _cr = EV["crisis"]
+        _cr_fp = max(int(round(_cr["tp"] / _cr["precision"])) - int(_cr["tp"]), 0) if _cr.get("precision") else 0
         with c1:
-            kpi("人工复核样本", f"{EV['n']} 条")
+            kpi("人工逐条判了", f"{EV['n']} 条", "人先判一遍，再和规则的结果对")
         with c2:
-            kpi("五类宏平均 F1", f"{EV['macro_f1_5_kept']:.2f}")
+            kpi("五类平均得分", f"{EV['macro_f1_5_kept']:.2f}", "每类满分 1，五类各占 1/5；越高越准")
         with c3:
-            kpi("Cohen's Kappa", f"{EV['kappa_5_kept']:.2f}")
+            kpi("人和规则的吻合度", f"{EV['kappa_5_kept']:.2f}", "0＝和瞎猜差不多，1＝完全一致")
         with c4:
-            kpi("危机召回 / 精确", f"{EV['crisis']['recall']:.2f} / {EV['crisis']['precision']:.2f}")
+            kpi("危机：找到 / 判准", f"{_cr['recall']:.2f} / {_cr['precision']:.2f}", "找到＝该找的都抓到；判准＝报出的多少对")
 
-        pc = pd.DataFrame([{"类别": l, "F1": round(v["f1"], 2),
-                            "精确": round(v["precision"], 2),
-                            "召回": round(v["recall"], 2),
-                            "人工样本": v["support"]}
-                           for l, v in EV["per_class"].items()]).sort_values("F1", ascending=False)
+        pc = pd.DataFrame([{"类别": l, "综合分": round(v["f1"], 2),
+                            "判得准": round(v["precision"], 2),
+                            "没漏掉": round(v["recall"], 2),
+                            "人工判为该类": v["support"]}
+                           for l, v in EV["per_class"].items()]).sort_values("综合分", ascending=False)
         st.dataframe(pc, hide_index=True, width="stretch")
         _pc = EV["per_class"]
-        _cr = EV["crisis"]
         st.caption(
-            f"做法：分层抽 {EV['n']} 条，人工逐条判一遍，再和规则的结果对。"
+            f"做法：抽 {EV['n']} 条，人工逐条判一遍，再和规则的结果对。"
             f"其中 {EV['n_noise']} 条人工认为根本不该入库（引流、文案合集、亲子、教辅），"
-            f"这属于上游筛选的问题，所以五类的 F1 只在人工认为该入库的 {EV['n_kept']} 条上算。"
-            f"“直接说情绪”F1 {_pc['直接说情绪']['f1']:.2f}（{_pc['直接说情绪']['support']} 条）、"
+            f"那是前面筛选没筛干净，所以五类的准确度只在人工认为该入库的 {EV['n_kept']} 条上算。"
+            f"表里三个词：“判得准”是规则判成这一类的帖子里人同意占多少，"
+            f"“没漏掉”是人判成这一类的帖子里规则找回来多少，"
+            f"“综合分”把前两个合成一个 0 到 1 的分，满分 1。"
+            f"直接说情绪 {_pc['直接说情绪']['f1']:.2f}（{_pc['直接说情绪']['support']} 条）、"
             f"“说身体”{_pc['说身体']['f1']:.2f}、“和别人比”{_pc['和别人比']['f1']:.2f}、"
             f"“自嘲和反讽”{_pc['自嘲和反讽']['f1']:.2f}、“求助或告别”{_pc['求助或告别']['f1']:.2f}；"
-            f"小类只有几条，数字波动大。"
-            f"危机信号人工判出 {_cr['human']} 条，规则命中 {_cr['tp']} 条，"
-            f"召回 {_cr['recall']:.2f}、精确 {_cr['precision']:.2f}。")
+            f"小类只有 4 到 11 条，错一条就差很多。"
+            f"危机信号人工判出 {_cr['human']} 条，规则 {_cr['tp']} 条都抓到，"
+            f"但多报了 {_cr_fp} 条，所以找到率 {_cr['recall']:.2f}、判准率 {_cr['precision']:.2f}。")
 
         sv = EV["severity"]
         st.markdown("**严重度复核（轻 / 中 / 重）**")
         s1, s2, s3, s4 = st.columns(4)
         with s1:
-            kpi("完全一致率", f"{sv['accuracy']:.1%}")
+            kpi("人和规则完全同档", f"{sv['accuracy']:.1%}", "80 条里人和规则判成一档的")
         with s2:
-            kpi("二次加权 Kappa", f"{sv['qwk']:.2f}")
+            kpi("只差一档以内", f"{sv['adjacent']:.1%}", "几乎不会轻判成重、重判成轻")
         with s3:
-            kpi("重度召回", f"{sv['severe']['recall']:.2f}")
+            kpi("人工判重度", f"{sv['severe']['support']} 条", "80 条里人判的重度")
         with s4:
-            kpi("人工判重度", f"{sv['severe']['support']} 条")
+            kpi("规则只认出", f"{sv['severe']['tp']} 条", f"人判 {sv['severe']['support']} 条重度，规则只认出 {sv['severe']['tp']} 条")
 
         cm = sv["confusion"]
         cm_df = pd.DataFrame(cm, index=["人工·轻", "人工·中", "人工·重"],
@@ -779,7 +783,7 @@ else:
         cm_pct = [[round(v / s * 100, 1) for v in r] for r, s in zip(cm, row_sums)]
         cfl, cfr = st.columns([1.15, 1])
         with cfl:
-            st.markdown("**严重度混淆矩阵（行=人工，列=规则；共 "
+            st.markdown("**人和规则对严重度的判断（行=人工，列=规则；共 "
                         f"{sv['n']} 条）**")
             fig = go.Figure(go.Heatmap(
                 z=cm, x=list(cm_df.columns), y=list(cm_df.index),
@@ -794,8 +798,11 @@ else:
             fig.update_xaxes(title_text="规则初判", side="bottom")
             fig.update_yaxes(title_text="人工复核", autorange="reversed")
             show_plot(fig)
+            st.caption(f"每格是条数，从左上到右下是对上的。左下成片是规则判轻了："
+                       f"人判中度的 {sv['human_dist'][1]} 条里，规则把 {cm[1][0]} 条判成轻度；"
+                       f"人判重度 {sv['human_dist'][2]} 条，规则只认出 {cm[2][2]} 条。")
         with cfr:
-            st.markdown(f"**危机信号 2×2（保留样本 {EV['n_kept']} 条）**")
+            st.markdown(f"**危机信号：人和规则各报了多少（{EV['n_kept']} 条）**")
             hr_pos = int(_cr["human"])
             tpx = int(_cr["tp"])
             pred_pos = int(round(tpx / _cr["precision"])) if _cr.get("precision") else tpx
@@ -815,15 +822,13 @@ else:
             fig.update_xaxes(title_text="规则初判")
             fig.update_yaxes(title_text="人工复核", autorange="reversed")
             show_plot(fig)
-            st.caption(f"2×2 由 eval.json 的危机召回/精确还原："
-                       f"人工判 {hr_pos} 条、规则命中 {tpx} 条、误报 {fp} 条、漏报 {fn} 条。")
+            st.caption(f"由 eval.json 的危机指标还原："
+                       f"人工判 {hr_pos} 条、规则命中 {tpx} 条、多报 {fp} 条、漏报 {fn} 条。")
 
         st.caption(
-            f"严重度没有逐条人工标注，是规则按功能受损初判。复核的 {sv['n']} 条里完全一致只有 {sv['accuracy']:.1%}、"
-            f"二次加权 Kappa {sv['qwk']:.2f}（只差一级的比例 {sv['adjacent']:.1%}）；"
-            f"人工判重度 {sv['severe']['support']} 条，规则只认出 {sv['severe']['tp']} 条、"
-            f"召回 {sv['severe']['recall']:.2f}、精确 {sv['severe']['precision']:.2f}。"
-            f"规则明显偏轻，所以页面上的“重度占比”只能当规则口径的下界，不能当患病率；"
+            f"严重度没有逐条人工标注，是规则按功能受损初判。核了 {sv['n']} 条：人和规则完全同一档 {sv['accuracy']:.1%}，"
+            f"只差一档以内 {sv['adjacent']:.1%}；方向基本不反，但规则明显判轻——人判重度 {sv['severe']['support']} 条，"
+            f"规则只认出 {sv['severe']['tp']} 条。所以页面上的“重度占比”只当量级参考，不代表真实比例；"
             f"五类之间的重度差异也主要来自判定定义（命中危机即记重度），不是独立证据。")
         st.caption("复算：python code/04_eval.py")
 
@@ -892,12 +897,12 @@ else:
             f"采集集中在 {PER_BATCH[0]['batch'].split()[0]} 至 {CRAWL_END} 共 {len(PER_BATCH)} 轮，"
             f"搜索默认按最新排序；{PKM} {PEAK['total']} 条是采集造成的，曲线只看结构、不读高低。\n\n"
             f"**问：五类判得准吗？**  \n"
-            f"人工复核 {EV['n']} 条，剔除人工认为不该入库的 {EV['n_noise']} 条后，"
-            f"宏平均 F1 {EV['macro_f1_5_kept']:.2f}、Kappa {EV['kappa_5_kept']:.2f}；"
-            f"小类样本只有几条，只当基线。\n\n"
+            f"人工逐条核了 {EV['n']} 条，剔除人工认为不该入库的 {EV['n_noise']} 条后，"
+            f"五类平均得分 {EV['macro_f1_5_kept']:.2f}（满分 1）、人和规则的吻合度 {EV['kappa_5_kept']:.2f}"
+            f"（0＝和瞎猜差不多，1＝完全一致）；小类样本只有几条，只当个大概参考。\n\n"
             f"**问：严重度可信吗？**  \n"
-            f"人工复核 {EV['severity']['n']} 条，完全一致率 {EV['severity']['accuracy']:.1%}、"
-            f"QWK {EV['severity']['qwk']:.2f}，规则明显偏轻；“重度占比”只当规则口径下界，不是患病率。\n\n"
+            f"人工复核 {EV['severity']['n']} 条，和规则完全同一档 {EV['severity']['accuracy']:.1%}、"
+            f"只差一档以内 {EV['severity']['adjacent']:.1%}，规则明显判轻；“重度占比”只当量级参考，不是真实比例。\n\n"
             f"**问：危机信号有多少、怎么处理？**  \n"
             f"{k['crisis']} 条（{k['crisis_pct']}%），只做群体计数；原话池剔除危机条目，不展示原文、不做个人预警。\n\n"
             f"**问：为什么不直接用量表？**  \n"
