@@ -150,8 +150,17 @@ details summary { cursor: pointer; font-weight: 600; color: #1c1b19; }
 st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
 
 
+def _data_sig():
+    # 数据文件一变（改规则重算后），缓存就跟着失效，避免页面还停在旧数字
+    parts = []
+    for name in ("posts.csv", "stats.json", "eval.json", "crawl_meta.json", "label_overrides.csv"):
+        p = DATA / name
+        parts.append(f"{name}:{p.stat().st_size}:{int(p.stat().st_mtime)}" if p.exists() else f"{name}:-")
+    return "|".join(parts)
+
+
 @st.cache_data
-def load_all():
+def load_all(sig=None):
     posts = pd.read_csv(DATA / "posts.csv")
     posts["dt"] = pd.to_datetime(posts["publish_time"])
     posts = posts[posts["label"] != "无关"].reset_index(drop=True)
@@ -164,7 +173,7 @@ def load_all():
     return posts, stats, meta, ev
 
 
-df, S, M, EV = load_all()
+df, S, M, EV = load_all(_data_sig())
 
 # 展示原话时先滤掉一眼能看出不是学生自述的（育儿、家长、职场、文案科普）；
 # 规则判不准的少量漏网帖仍在统计里，页面上说明这一点
