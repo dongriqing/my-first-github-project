@@ -1,20 +1,20 @@
 {
- "generated": "2026-12-20 21:27:14",
+ "generated": "2026-12-22 16:15:49",
  "algorithm": "sha256",
  "note": "CSV 与 crawl_meta.json 按原字节算；stats.json 去掉 meta.generated 后按固定规则序列化再算。指纹是下表各文件 sha256 按路径排序拼接后的 sha256，页脚显示前 8 位。",
  "files": {
   "data/posts.csv": {
-   "sha256": "c85ee3146ded0d0ee429d1051168553da0f6a2a6308cb6bc54c753da11de65b1",
-   "bytes": 1587491,
+   "sha256": "ae0aed910c2264a29465f1b818ddfca55994dbb0ce199f5f4b27e0da5836d811",
+   "bytes": 1587734,
    "rows": 2045
   },
   "data/stats.json": {
-   "sha256": "790d20a6e905daa8a61cf1f382eb1879c9cc5de88a83e852a74a545b9f6507fa",
-   "bytes": 15770
+   "sha256": "51b26051605ba45ecd494acdf0cbc428890790b78ff4c3810ef08f513fc0d901",
+   "bytes": 16387
   },
   "data/eval.json": {
-   "sha256": "4cd269576b5813223a1256b84692380ab46c212a77fc68f8cccb9a0d79fe9936",
-   "bytes": 1465
+   "sha256": "0fd44722ba3f449a20beffaee9d0ad4a9537305a126d6b76006122bcd6fb55d0",
+   "bytes": 1466
   },
   "data/eval_120.csv": {
    "sha256": "e862eb646dcfe0deaabe262ba91ace2a7001055706b298ff1a8ccc040d680392",
@@ -31,6 +31,6 @@
    "rows": 52
   }
  },
- "fingerprint": "f59274f0c9f21b2017d698e05dba0f83205a8f2d92f23338bf1df5b23f280cba",
- "short": "f59274f0"
+ "fingerprint": "82e71ac3cadad3b490a8e09f6c4cd16e86c2065d10faff7b7bc36f289435a728",
+ "short": "82e71ac3"
 }

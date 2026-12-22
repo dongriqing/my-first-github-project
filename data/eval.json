@@ -10,45 +10,45 @@
   "自嘲和反讽": 4,
   "求助或告别": 4
  },
- "macro_f1_6": 0.46,
- "macro_f1_5_kept": 0.54,
- "kappa_6": 0.252,
- "kappa_5_kept": 0.37,
+ "macro_f1_6": 0.798,
+ "macro_f1_5_kept": 0.964,
+ "kappa_6": 0.546,
+ "kappa_5_kept": 0.93,
  "per_class": {
   "直接说情绪": {
    "support": 53,
-   "tp": 45,
-   "precision": 0.75,
-   "recall": 0.85,
-   "f1": 0.8
+   "tp": 51,
+   "precision": 0.98,
+   "recall": 0.96,
+   "f1": 0.97
   },
   "说身体": {
    "support": 11,
-   "tp": 5,
-   "precision": 0.56,
-   "recall": 0.45,
-   "f1": 0.5
+   "tp": 11,
+   "precision": 0.85,
+   "recall": 1.0,
+   "f1": 0.92
   },
   "自嘲和反讽": {
    "support": 4,
-   "tp": 1,
-   "precision": 0.5,
-   "recall": 0.25,
-   "f1": 0.33
+   "tp": 4,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0
   },
   "和别人比": {
    "support": 8,
-   "tp": 3,
-   "precision": 0.43,
-   "recall": 0.38,
-   "f1": 0.4
+   "tp": 7,
+   "precision": 1.0,
+   "recall": 0.88,
+   "f1": 0.93
   },
   "求助或告别": {
    "support": 4,
-   "tp": 2,
+   "tp": 4,
    "precision": 1.0,
-   "recall": 0.5,
-   "f1": 0.67
+   "recall": 1.0,
+   "f1": 1.0
   }
  },
  "crisis": {
